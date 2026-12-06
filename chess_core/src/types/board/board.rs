@@ -5,14 +5,13 @@ use crate::types::board::internalstate::InternalState;
 use crate::types::color::Color;
 use crate::types::piece::{Piece, PieceType};
 use crate::types::square::Square;
-use arrayvec::ArrayVec;
 use std::str::FromStr;
 
 #[derive(Debug, Clone)]
 pub struct Board {
     pub pieces: [Bitboard; PieceType::COUNT],
     pub state: InternalState,
-    pub history: Box<ArrayVec<InternalState, 512>>,
+    pub history: Vec<InternalState>,
     pub colors: [Bitboard; Color::COUNT],
     pub mailbox: [Option<Piece>; Square::COUNT],
 }
@@ -26,7 +25,7 @@ impl Board {
         Board {
             pieces: [Bitboard::new(0); PieceType::COUNT],
             state: InternalState::new(),
-            history: Box::new(ArrayVec::new()),
+            history: Vec::with_capacity(1024),
             colors: [Bitboard::new(0); Color::COUNT],
             mailbox: [None; Square::COUNT],
         }
@@ -120,9 +119,9 @@ impl Board {
         }
 
         let hash = self.state.hash;
-        let repetition = self.history.iter().filter(|h| h.hash == hash).count();
+        let repetition = self.history.iter().rev().take(self.state.halfmove_clock as usize).filter(|h| h.hash == hash).count();
 
-        if repetition > 2 {
+        if repetition >= 1 {
             return true;
         }
 

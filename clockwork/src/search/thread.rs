@@ -10,35 +10,41 @@ use std::{
 use chess_core::types::{board::board::Board, moves::Move};
 
 use crate::search::{
-    heuristics::Heuristics, timecontrol::TimeControl, transposition::TranspositionTable, variation::Variation
+    heuristics::Heuristics, score::Score, timecontrol::TimeControl, transposition::{TTEntry, TranspositionTable}, variation::Variation
 };
 
 pub struct SearchThread {
     pub tc: TimeControl,
     pub terminator: Arc<AtomicBool>,
-    pub tt: Arc<Mutex<TranspositionTable>>,
+    pub tt: Arc<TranspositionTable>,
+    pub tt_age: u8,
     pub start_time: Instant,
     pub nodes: u32,
     pub current_depth: usize,
     pub seldepth: usize,
     pub heuristics: Heuristics,
+    pub main: bool
 }
 
 impl SearchThread {
     pub fn new(
         tc: TimeControl,
-        tt: Arc<Mutex<TranspositionTable>>,
+        tt: Arc<TranspositionTable>,
         terminator: Arc<AtomicBool>,
+        main: bool,
+        tt_age: u8
     ) -> Self {
         return Self {
             tc,
             terminator,
             tt,
+            tt_age,
             start_time: Instant::now(),
             nodes: 0,
             current_depth: 0,
             seldepth: 0,
             heuristics: Heuristics::new(),
+            main
         };
     }
 
@@ -62,17 +68,19 @@ impl SearchThread {
         }
 
         // Recursively fill the vector by going through the chain of moves in the TT
-        if let Some(mv) = self.get_pv_move(board) {
+        if let Some(entry) = self.get_pv_entry(board) {
+            let mv = entry.best_move;
             variation.push_last(mv);
             board.apply_move(&mv).unwrap();
-            self.get_pv(board, depth - 1, variation);
+            if !board.check_draw_wo_stalemate(){
+                self.get_pv(board, depth - 1, variation);
+            }
             board.undo_move(&mv);
         }
     }
 
-    pub fn get_pv_move(&self, board: &Board) -> Option<Move> {
-        let binding = self.tt.lock().unwrap();
-        let entry = binding.probe(board.state.hash, 0);
-        entry.map(|e| e.best_move)
+    pub fn get_pv_entry(&self, board: &Board) -> Option<TTEntry> {
+        let entry = self.tt.probe(board.state.hash, 0);
+        entry
     }
 }

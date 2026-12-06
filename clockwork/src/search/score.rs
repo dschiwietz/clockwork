@@ -6,27 +6,30 @@ use std::ops::SubAssign;
 
 #[derive(Default, Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 #[repr(transparent)]
-pub struct Score(pub i32);
+pub struct Score(pub i16);
 
 impl Score {
-    pub const INVALID: Self = Self(-50000);
+    pub const INVALID: Self = Self(-30000);
 
-    pub const INFINITY: Self = Self(50000);
+    pub const INFINITY: Self = Self(30000);
 
-    pub const CHECKMATE: Self = Self(48000);
-    pub const CHECKMATE_LOWER_BOUND: Self = Self(47500);
+    pub const CHECKMATE: Self = Self(28000);
+    pub const CHECKMATE_LOWER_BOUND: Self = Self(27500);
 
     pub const DRAW: Self = Self(0);
 
+    #[inline(always)]
     pub fn is_mating(self) -> bool {
         self > Self::CHECKMATE_LOWER_BOUND
     }
 
+    #[inline(always)]
     pub fn is_getting_mated(self) -> bool {
         self < -Self::CHECKMATE_LOWER_BOUND
     }
 
-    pub fn checkmate_in(self) -> Option<i32> {
+    #[inline(always)]
+    pub fn checkmate_in(self) -> Option<i16> {
         if self.is_mating() {
             // (CHECKMATE.0 - self.0) gives ply. (ply + 1) / 2 gives moves.
             return Some((Score::CHECKMATE.0 - self.0 + 1) / 2);
@@ -43,35 +46,40 @@ impl Score {
 impl Neg for Score {
     type Output = Self;
 
+    #[inline(always)]
     fn neg(self) -> Self::Output {
         Self(-self.0)
     }
 }
 
-impl Mul<i32> for Score {
+impl Mul<i16> for Score {
     type Output = Self;
 
-    fn mul(self, other: i32) -> Self::Output {
+    #[inline(always)]
+    fn mul(self, other: i16) -> Self::Output {
         Self(self.0 * other)
     }
 }
 
-impl Add<i32> for Score {
+impl Add<i16> for Score {
     type Output = Self;
 
-    fn add(self, other: i32) -> Self::Output {
+    #[inline(always)]
+    fn add(self, other: i16) -> Self::Output {
         Self(self.0 + other)
     }
 }
 
-impl AddAssign<i32> for Score {
-    fn add_assign(&mut self, rhs: i32){
+impl AddAssign<i16> for Score {
+    #[inline(always)]
+    fn add_assign(&mut self, rhs: i16){
         self.0 += rhs;
     }
 }
 
-impl SubAssign<i32> for Score {
-    fn sub_assign(&mut self, rhs: i32){
+impl SubAssign<i16> for Score {
+    #[inline(always)]
+    fn sub_assign(&mut self, rhs: i16){
         self.0 -= rhs;
     }
 }

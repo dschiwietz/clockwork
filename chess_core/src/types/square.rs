@@ -14,14 +14,17 @@ pub enum Square {
 impl Square {
     pub const COUNT: usize = 64;
 
+    #[inline(always)]
     pub fn new(value: u8) -> Self {
         unsafe { std::mem::transmute(value) }
     }
 
+    #[inline(always)]
     pub fn from_rank_file(rank: u8, file: u8) -> Self {
         Self::new((rank << 3) | file)
     }
 
+    #[inline(always)]
     pub fn to_index(self) -> u8 {
         self as u8
     }
@@ -38,19 +41,23 @@ impl Square {
         }
     }
 
+    #[inline(always)]
     pub fn shift(&self, shift: i8) -> Self {
         let index = self.to_index();
         Square::new((index as i8 + shift) as u8)
     }
 
+    #[inline(always)]
     pub fn rank(&self) -> u8 {
         (self.to_index() / 8 + 1) as u8
     }
 
+    #[inline(always)]
     pub fn file(&self) -> u8 {
         (self.to_index() % 8 + 1) as u8
     }
 
+    #[inline(always)]
     pub fn to_bitboard(self) -> crate::types::bitboard::Bitboard {
         crate::types::bitboard::Bitboard(1 << self.to_index())
     }

@@ -27,6 +27,7 @@ pub enum UciCommand {
     Hash,
     Eval,
     Perft { depth: u8 },
+    Print
 }
 
 pub struct UciUpdate {
@@ -56,6 +57,7 @@ pub fn parse_uci(cmd: &str, color: Color) -> Result<UciCommand, ()> {
         "hash" => Ok(UciCommand::Hash),
         "eval" => Ok(UciCommand::Eval),
         "perft" => parse_perft(&commands[1..]),
+        "print" => Ok(UciCommand::Print),
         _ => Err(()),
     }
 }
@@ -151,7 +153,9 @@ fn parse_position(commands: &[&str]) -> Result<UciCommand, ()> {
 
     let fen = match commands[0] {
         "startpos" => String::from("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"),
-        "fen" if commands.len() >= 7 => commands[1..7].join(" "),
+        "fen" if commands.len() >= 2 => {
+            commands[1..commands.len().min(7)].join(" ")
+        },
         _ => return Err(()),
     };
 
@@ -168,14 +172,13 @@ fn parse_position(commands: &[&str]) -> Result<UciCommand, ()> {
 
 pub fn post_uci_info(info: UciUpdate) {
     let score_string = if let Some(mate_in) = info.score.checkmate_in() {
-        println!("Score {:?}", info.score);
         format!("score mate {}", mate_in)
     } else {
         format!("score cp {}", info.score.0)
     };
 
     let uci_string = format!(
-        "info depth {} seldepth {} {} nodes {} nps {:.0} time {} {}",
+        "info depth {} seldepth {} {} nodes {} nps {:.0} time {} pv {}",
         info.depth,
         info.seldepth,
         score_string,

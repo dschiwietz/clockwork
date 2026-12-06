@@ -3,9 +3,12 @@ use chess_core::types::color::Color;
 use chess_core::types::moves::Move;
 use chess_core::types::piece::Piece;
 use chess_core::types::square::Square;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::search::config::SearchParams;
 use crate::search::score::Score;
+
+const BUCKET_SIZE: usize = 4;
 
 #[derive(Debug, Clone)]
 pub struct ZobristKeys {
@@ -17,10 +20,10 @@ pub struct ZobristKeys {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TableEntryFlag {
+    None,
     All,
     Cut,
     Pv,
-    None,
 }
 
 impl Default for TableEntryFlag {
@@ -31,26 +34,28 @@ impl Default for TableEntryFlag {
 
 #[derive(Debug, Clone, Copy)]
 pub struct TTEntry {
-    pub age: u8,
-    pub zobrist_hash: u64,
+    pub hash: u64,
     pub best_move: Move,
     pub score: Score,
     pub depth: u8,
     pub flag: TableEntryFlag,
+    pub age: u8,
 }
 
 impl TTEntry {
+    #[inline(always)]
     pub fn empty() -> Self {
-        TTEntry {
-            age: 0,
-            zobrist_hash: 0,
+        Self {
+            hash: 0,
             best_move: Move::NONE,
             score: Score::INVALID,
             depth: 0,
             flag: TableEntryFlag::None,
+            age: 0,
         }
     }
 
+    #[inline(always)]
     pub fn get_score(&self, params: &SearchParams) -> Option<Score> {
         if self.depth < params.depth as u8 {
             return None;
@@ -64,119 +69,229 @@ impl TTEntry {
         }
     }
 
-    pub fn adjust_mate_score(&mut self, ply: i32){
-        if self.score.is_mating(){
-            self.score += ply
-        }else if self.score.is_getting_mated(){
-            self.score -= ply
+    #[inline(always)]
+    pub fn adjust_mate_score(&mut self, ply: i16) {
+        if self.score.is_mating() {
+            self.score += ply;
+        } else if self.score.is_getting_mated() {
+            self.score -= ply;
         }
     }
 }
 
-// NOTE: This struct replaces both TTShard and StripedTranspositionTable
+#[repr(align(16))]
+pub struct AtomicTTEntry {
+    pub hash: AtomicU64,
+    pub data: AtomicU64,
+}
+
+impl AtomicTTEntry {
+    pub fn empty() -> Self {
+        Self {
+            hash: AtomicU64::new(0),
+            data: AtomicU64::new(0),
+        }
+    }
+
+    #[inline(always)]
+    pub fn save(&self, entry: &TTEntry) {
+        let packed = self.pack_data(entry);
+        self.data.store(packed, Ordering::Relaxed);
+        self.hash.store(entry.hash^packed, Ordering::Relaxed);
+    }
+
+    #[inline(always)]
+    pub fn clear(&self) {
+        self.data.store(0, Ordering::Relaxed);
+        self.hash.store(0, Ordering::Relaxed);
+    }
+
+    #[inline(always)]
+    pub fn get(&self) -> TTEntry {
+        let data = self.data.load(Ordering::Relaxed);
+        let hash = self.hash.load(Ordering::Relaxed)^data;
+        self.unpack_data(hash, data)
+    }
+
+    #[inline(always)]
+    fn pack_data(&self, entry: &TTEntry) -> u64 {
+        let mut data = 0u64;
+        data |= entry.best_move.0 as u64;
+        data |= (entry.score.0 as u16 as u64) << 16;
+        data |= (entry.depth as u64) << 32;
+        data |= (entry.flag as u8 as u64) << 48;
+        data |= (entry.age as u8 as u64) << 56;
+        data
+    }
+
+    #[inline(always)]
+    fn unpack_data(&self, hash: u64, data: u64) -> TTEntry {
+        TTEntry {
+            hash,
+            best_move: Move((data & 0xFFFF) as u16),
+            score: Score(((data >> 16) & 0xFFFF) as i16),
+            depth: ((data >> 32) & 0xFF) as u8,
+            flag: unsafe { std::mem::transmute(((data >> 48) & 0xFF) as u8) },
+            age: ((data >> 56) & 0xFF) as u8,
+        }
+    }
+}
+
+#[repr(align(64))]
+pub struct TTBucket {
+    pub entries: [AtomicTTEntry; BUCKET_SIZE],
+}
+
+impl TTBucket {
+    pub fn empty() -> Self {
+        Self {
+            entries: std::array::from_fn(|_| AtomicTTEntry::empty()),
+        }
+    }
+}
+
 pub struct TranspositionTable {
-    pub age: u8,
-    pub table: Vec<TTEntry>,
+    pub table: Vec<TTBucket>,
     pub mask: usize,
 }
 
 impl TranspositionTable {
     pub fn new(total_mb: usize) -> Self {
-        let entry_size = std::mem::size_of::<TTEntry>();
-        let mut num_entries = (total_mb * 1024 * 1024) / entry_size;
+        let bucket_size = std::mem::size_of::<TTBucket>();
+        let mut num_buckets = (total_mb * 1024 * 1024) / bucket_size;
 
-        num_entries = if num_entries == 0 {
+        num_buckets = if num_buckets == 0 {
             0
         } else {
-            1 << (num_entries.ilog2())
+            1 << num_buckets.ilog2()
         };
 
-        if num_entries == 0 {
-            return TranspositionTable {
-                age: 0,
-                table: Vec::new(),
-                mask: 0,
-            };
+        let mut table = Vec::with_capacity(num_buckets);
+        for _ in 0..num_buckets {
+            table.push(TTBucket::empty());
         }
 
-        TranspositionTable {
-            age: 0,
-            table: vec![TTEntry::empty(); num_entries],
-            mask: num_entries - 1,
+        Self {
+            table,
+            mask: num_buckets.saturating_sub(1),
         }
     }
 
-    pub fn age(&mut self){
-        if self.age < u8::MAX{
-            self.age += 1;
-        }else{
-            self.age = 0;
-        }
-    }
-
-    #[inline]
+    #[inline(always)]
     fn get_index(&self, hash: u64) -> usize {
         (hash as usize) & self.mask
     }
 
+    #[inline(always)]
     pub fn store(
-        &mut self,
-        zobrist_hash: u64,
+        &self,
+        hash: u64,
         best_move: Move,
-        score: Score,
+        mut score: Score,
         depth: u8,
         flag: TableEntryFlag,
-        ply: usize,
+        _ply: usize,
+        age: u8,
     ) {
-        if self.table.is_empty() || best_move == Move::NONE || score == Score::INVALID || score == -Score::INVALID {
+        if self.table.is_empty()
+            || best_move == Move::NONE
+            || score == Score::INVALID
+            || score == -Score::INVALID
+        {
             return;
         }
 
-        let index = self.get_index(zobrist_hash);
-        let table_entry = unsafe { self.table.get_unchecked_mut(index) };
+        if score.is_mating(){
+            score.0+=_ply as i16;
+        }
+        if score.is_getting_mated(){
+            score.0-=_ply as i16;
+        }
 
-        let entry = TTEntry {
-            age: self.age,
-            zobrist_hash,
+        let index = self.get_index(hash);
+        let bucket = unsafe { self.table.get_unchecked(index) };
+
+        let mut replace_idx = 0usize;
+        let mut worst_value = i32::MAX;
+
+        for (i, slot) in bucket.entries.iter().enumerate() {
+            let entry = slot.get();
+
+            // Exact hash → overwrite
+            if entry.hash == hash {
+                slot.save(&TTEntry {
+                    hash,
+                    best_move,
+                    score,
+                    depth,
+                    flag,
+                    age,
+                });
+                return;
+            }
+
+            // Empty slot → use immediately
+            if entry.flag == TableEntryFlag::None {
+                slot.save(&TTEntry {
+                    hash,
+                    best_move,
+                    score,
+                    depth,
+                    flag,
+                    age,
+                });
+                return;
+            }
+
+            // Replacement heuristic: prefer replacing shallow & old entries
+            let age_diff = age.wrapping_sub(entry.age) as i32;
+            let value = entry.depth as i32 - 8 * age_diff;
+            if value < worst_value {
+                worst_value = value;
+                replace_idx = i;
+            }
+        }
+
+        bucket.entries[replace_idx].save(&TTEntry {
+            hash,
             best_move,
             score,
             depth,
             flag,
-        };
-
-        // Standard replacement strategy:
-        // Only replace if the new entry is from a deeper search,
-        // or if the existing slot is empty.
-        if table_entry.flag == TableEntryFlag::None
-            || table_entry.age != entry.age
-            || entry.depth >= table_entry.depth
-        {
-            //entry.adjust_mate_score(-(ply as i32));
-            *table_entry = entry;
-        }
+            age,
+        });
     }
 
-    pub fn probe(&self, zobrist_hash: u64, ply: usize) -> Option<TTEntry> {
+    #[inline(always)]
+    pub fn probe(&self, zobrist_hash: u64, _ply: usize) -> Option<TTEntry> {
         if self.table.is_empty() {
             return None;
         }
 
         let index = self.get_index(zobrist_hash);
-        let mut entry = unsafe { *self.table.get_unchecked(index) };
+        let bucket = unsafe { self.table.get_unchecked(index) };
 
-        // Verify the hash matches (to avoid collisions)
-        // and that the entry has enough depth to be useful.
-        if entry.zobrist_hash == zobrist_hash && entry.flag != TableEntryFlag::None {
-            //entry.adjust_mate_score(ply as i32);
-            Some(entry)
-        } else {
-            None
+        for slot in bucket.entries.iter() {
+            let mut entry = slot.get();
+            if entry.hash == zobrist_hash && entry.flag != TableEntryFlag::None {
+                if entry.score.is_mating(){
+                    entry.score.0-=_ply as i16;
+                }
+                if entry.score.is_getting_mated(){
+                    entry.score.0+=_ply as i16;
+                }
+                return Some(entry);
+            }
         }
+
+        None
     }
 
-    pub fn clear(&mut self) {
-        for entry in self.table.iter_mut() {
-            *entry = TTEntry::empty();
+    pub fn clear(&self) {
+        for bucket in &self.table {
+            for entry in &bucket.entries {
+                entry.clear();
+            }
         }
     }
 }

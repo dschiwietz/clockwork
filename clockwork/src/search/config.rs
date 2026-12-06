@@ -1,5 +1,7 @@
 use crate::search::score::Score;
 
+pub const max_threads: usize = 4;
+
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
     pub threads: usize,
@@ -14,7 +16,7 @@ impl Default for EngineConfig {
             threads: 1,
             max_depth: 7,
             q_depth: 32,
-            tt_size_mb: 64,
+            tt_size_mb: 16,
         }
     }
 }

@@ -3,7 +3,7 @@ use std::time::Duration;
 pub static MAX_SEARCH_DEPTH: usize = 64;
 static SAFETY_MARGIN: u64 = 10;
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Clone, Copy)]
 pub enum TimeControl {
     Infinite,
     Depth(usize),

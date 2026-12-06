@@ -28,6 +28,7 @@ pub enum MoveType {
 impl Move {
     pub const NONE: Self = Self(0);
 
+    #[inline(always)]
     pub fn new(from: u8, to: u8, kind: MoveType) -> Self {
         let mut move_value = 0 as u16;
         move_value |= (from as u16) << 6;
@@ -36,30 +37,37 @@ impl Move {
         Self(move_value)
     }
 
+    #[inline(always)]
     pub fn new_from_squares(from: Square, to: Square, kind: MoveType) -> Self {
         Self::new(from as u8, to as u8, kind)
     }
 
+    #[inline(always)]
     pub fn squares_index(&self) -> usize {
         (self.0 & 0xfff) as usize
     }
 
+    #[inline(always)]
     pub fn from(&self) -> u8 {
         ((self.0 >> 6) & 0x3F) as u8
     }
 
+    #[inline(always)]
     pub fn to(&self) -> u8 {
         (self.0 & 0x3F) as u8
     }
 
+    #[inline(always)]
     pub fn to_sq(&self) -> Square {
         Square::new(self.to())
     }
 
+    #[inline(always)]
     pub fn from_sq(&self) -> Square {
         Square::new(self.from())
     }
 
+    #[inline(always)]
     pub fn kind(&self) -> MoveType {
         unsafe { mem::transmute((self.0 >> 12) as u8) }
     }
@@ -72,20 +80,24 @@ impl Move {
         )
     }
 
+    #[inline(always)]
     pub fn is_promotion(&self) -> bool {
         (self.0 >> 12) > 7
     }
 
+    #[inline(always)]
     pub fn is_capture(&self) -> bool {
         let kind = self.kind() as u8;
         kind >= 12 || kind == 5 || kind == 4
     }
 
+    #[inline(always)]
     pub fn is_en_passant(&self) -> bool {
         let kind = self.kind() as u8;
         kind == 5
     }
 
+    #[inline(always)]
     pub fn is_quiet(&self) -> bool {
         !self.is_capture() && !self.is_promotion()
     }

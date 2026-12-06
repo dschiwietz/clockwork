@@ -57,6 +57,7 @@ impl MoveOrder {
         Self { map, index: 0 }
     }
 
+    #[inline(always)]
     pub fn next(&mut self) -> Option<Move> {
         if self.index >= self.map.len() {
             return None;
@@ -68,6 +69,7 @@ impl MoveOrder {
     }
 }
 
+#[inline(always)]
 pub fn score(mv: Move, cached: Option<Move>, methods: &[OrderMethod], board: &Board, thread: &SearchThread, ply:usize) -> u16 {
     for method in methods {
         match method {
@@ -97,6 +99,7 @@ pub fn score(mv: Move, cached: Option<Move>, methods: &[OrderMethod], board: &Bo
     0
 }
 
+#[inline(always)]
 fn mvvlva_score(mv: Move, board: &Board) -> Option<u16> {
     if !mv.is_capture() {
         return None;

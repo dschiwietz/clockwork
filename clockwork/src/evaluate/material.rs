@@ -5,7 +5,8 @@ use chess_core::types::{board::board::Board, color::Color, piece::PieceType};
 // Make sure this constant matches your engine's max phase (usually 24 or 128)
 const PHASE_SCALE: i32 = 24; 
 
-pub fn material_eval(board: &Board, phase: i32) -> i32 {
+#[inline(always)]
+pub fn material_eval(board: &Board, phase: i32) -> i16 {
     let mut score_mg: i32 = 0;
     let mut score_eg: i32 = 0;
 
@@ -59,5 +60,5 @@ pub fn material_eval(board: &Board, phase: i32) -> i32 {
     score_eg += w_queens * PIECE_VALUES_EG[4];
     score_eg -= b_queens * PIECE_VALUES_EG[4];
     
-    (score_mg * phase + score_eg * (PHASE_SCALE - phase)) / PHASE_SCALE
+    ((score_mg * phase + score_eg * (PHASE_SCALE - phase)) / PHASE_SCALE ) as i16
 }

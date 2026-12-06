@@ -35,6 +35,7 @@ impl PieceType {
 impl Piece {
     pub const COUNT: usize = 12;
 
+    #[inline(always)]
     pub fn piece_type(&self) -> PieceType {
         if *self as usize <= 5 {
             unsafe { mem::transmute(*self as u8) }
@@ -43,6 +44,7 @@ impl Piece {
         }
     }
 
+    #[inline(always)]
     pub fn color(&self) -> Color {
         if *self as usize <= 5 {
             Color::White
@@ -51,6 +53,7 @@ impl Piece {
         }
     }
 
+    #[inline(always)]
     pub fn to_char(&self) -> char {
         match self {
             Piece::WhitePawn => 'P',
@@ -71,6 +74,7 @@ impl Piece {
 
 impl TryFrom<usize> for Piece {
     type Error = &'static str;
+    #[inline(always)]
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value < Self::COUNT + 1 {
             Ok(unsafe { mem::transmute(value as u8) })
@@ -81,6 +85,7 @@ impl TryFrom<usize> for Piece {
 }
 
 impl fmt::Display for Piece {
+    #[inline(always)]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.to_char())
     }
@@ -89,6 +94,7 @@ impl fmt::Display for Piece {
 impl TryFrom<&char> for Piece {
     type Error = &'static str;
 
+    #[inline(always)]
     fn try_from(c: &char) -> Result<Self, Self::Error> {
         match c {
             'P' => Ok(Piece::WhitePawn),

@@ -196,8 +196,11 @@ pub fn generate_magic(
         offset: offset,
         size: 0,
     };
-    for _attempt in 0..1_000_000_000u64 {
+    for _attempt in 0..1_0_000_000u64 {
         let magic_candidate: u64 = rng.random::<u64>() & rng.random::<u64>() & rng.random::<u64>(); // "Sparse" random numbers often work better
+        if ((blocker_mask * magic_candidate).0 & 0xFF00000000000000).count_ones() < 6 {
+            continue;
+        }
         let mut used_indices = vec![0u64; 1 << num_index_bits];
         let mut occupied = vec![false; 1 << num_index_bits];
         let mut possible = true;
@@ -207,11 +210,16 @@ pub fn generate_magic(
             let attack = attacks[n];
             let index = ((blocker * magic_candidate).0 >> 64 - num_index_bits) as usize;
             if occupied[index] {
-                possible = false;
-                break;
+                if used_indices[index] != attack.0 {
+                    // Only fail if the existing entry has a DIFFERENT attack set (Destructive Collision)
+                    possible = false;
+                    break;
+                }
+                // If attacks are the same, this is a "Good Collision" - ignore and continue.
+            } else {
+                occupied[index] = true;
+                used_indices[index] = attack.0;
             }
-            occupied[index] = true;
-            used_indices[index] = attack.0;
         }
         if possible {
             let len = occupied.iter().rposition(|&x| x != false).unwrap_or(0) + 1;

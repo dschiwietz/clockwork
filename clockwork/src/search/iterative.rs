@@ -14,7 +14,6 @@ pub fn iterative_absearch(mut board: Board, mut thread: SearchThread) {
     let mut beta = Score::INFINITY;
 
     let mut bestmove = None;
-    thread.tt.lock().unwrap().age();
 
     for depth in 1..(max_depth + 1) as u8 {
         //thread.tt.lock().unwrap().clear();
@@ -29,8 +28,8 @@ pub fn iterative_absearch(mut board: Board, mut thread: SearchThread) {
 
         thread.get_pv(&mut board, depth as usize, &mut pv);
         bestmove = pv.get_first();
-
-        let update: UciUpdate = UciUpdate {
+        if thread.main{
+            let update: UciUpdate = UciUpdate {
             depth,
             seldepth: thread.seldepth as u8,
             score: score,
@@ -40,11 +39,13 @@ pub fn iterative_absearch(mut board: Board, mut thread: SearchThread) {
             pv: pv,
         };
         post_uci_info(update);
+        }
     }
-
-    if let Some(mv) = bestmove {
-        post_uci_bestmove(mv);
-    } else {
-        panic!();
+    if thread.main{
+        if let Some(mv) = bestmove {
+            post_uci_bestmove(mv);
+        } else {
+            panic!();
+        }
     }
 }

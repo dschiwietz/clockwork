@@ -8,6 +8,7 @@ pub enum Color {
 impl Color {
     pub const COUNT: usize = 2;
 
+    #[inline(always)]
     pub fn to_string(&self) -> char {
         match self {
             Color::White => 'w',
@@ -16,6 +17,7 @@ impl Color {
         }
     }
 
+    #[inline(always)]
     pub fn invert(&self) -> Self {
         match self {
             Color::White => Color::Black,
@@ -28,6 +30,7 @@ impl Color {
 impl TryFrom<&str> for Color {
     type Error = ();
 
+    #[inline(always)]
     fn try_from(value: &str) -> Result<Self, Self::Error> {
         match value.to_lowercase().as_str() {
             "w" => Ok(Color::White),
@@ -38,6 +41,7 @@ impl TryFrom<&str> for Color {
 }
 
 impl Default for Color {
+    #[inline(always)]
     fn default() -> Self {
         Color::None
     }

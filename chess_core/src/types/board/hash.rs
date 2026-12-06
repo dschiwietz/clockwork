@@ -8,15 +8,14 @@ use crate::types::square::Square;
 include!(concat!(env!("OUT_DIR"), "/zobrist_keys.rs"));
 
 impl Board {
-    pub fn hash(&mut self) -> u64 {
-        if self.state.hash == 0 {
-            let mut hash = 0;
+    pub fn compute_hash(&self) -> u64 {
+        let mut hash = 0;
             for i in 0..PieceType::COUNT {
                 for j in (self.pieces[i] & self.colors[Color::White as usize]).to_squares() {
                     hash ^= ZOBRIST_KEYS.piece_keys[i][j as usize];
                 }
                 for j in (self.pieces[i] & self.colors[Color::Black as usize]).to_squares() {
-                    hash ^= ZOBRIST_KEYS.piece_keys[i][j as usize];
+                    hash ^= ZOBRIST_KEYS.piece_keys[i + PieceType::COUNT][j as usize];
                 }
             }
             if self.state.color == Color::Black {
@@ -37,11 +36,14 @@ impl Board {
             if self.state.en_passant != None {
                 hash ^= ZOBRIST_KEYS.en_passant_keys[(self.state.en_passant.unwrap() as usize) % 8];
             }
-            self.state.hash = hash;
             hash
-        } else {
-            self.state.hash
-        }
+    }
+
+    pub fn hash(&mut self) -> u64 {
+        if self.state.hash == 0 {
+            self.state.hash = self.compute_hash()
+        } 
+        self.state.hash
     }
 }
 

@@ -31,13 +31,13 @@ impl<'a> ABSearch<'a> {
     }
 
     pub fn search(&mut self, mut params: SearchParams) -> Score {
+
         if let Some(score) = self.check_time_limit() {
             return score;
         }
 
-        if !self.ply == 0
-            && let Some(score) = self.check_repetition()
-        {
+        if self.ply != 0
+            && let Some(score) = self.check_repetition(){
             return score;
         }
 
@@ -60,11 +60,14 @@ impl<'a> ABSearch<'a> {
 
         let mut tt_move = None;
         if let Some(entry) = self.probe_tt() {
-            if let Some(score) = entry.get_score(&params) {
-                return score;
+            if self.ply != 0{
+                if let Some(score) = entry.get_score(&params) {
+                    return score;
+                }
             }
             tt_move = Some(entry.best_move);
         }
+        
 
         let mut best_move: Move = Move::NONE;
         let mut best_score: Score = -Score::INFINITY;
@@ -121,7 +124,7 @@ impl<'a> ABSearch<'a> {
             return None;
         } else {
             if in_check {
-                return Some(-Score::CHECKMATE + self.ply as i32);
+                return Some(-Score::CHECKMATE + self.ply as i16);
             } else {
                 return Some(Score::DRAW);
             }
@@ -132,12 +135,14 @@ impl<'a> ABSearch<'a> {
         if params.depth >= 3 && !in_check{
             let ep = self.board.state.en_passant;
             self.board.apply_null_move();
+            self.ply += 1;
             let score = -self.search(SearchParams {
                 alpha: -params.beta,
                 beta: -params.beta + 1,
                 depth: params.depth - 3,
             });
             self.board.undo_null_move(ep);
+            self.ply -= 1;
             if score >= params.beta{
                 return Some(params.beta)
             }
@@ -229,8 +234,7 @@ impl<'a> ABSearch<'a> {
 
     fn probe_tt(&self) -> Option<TTEntry> {
         let hash = self.board.state.hash;
-        let binding = self.thread.tt.lock().unwrap();
-        binding.probe(hash, self.ply)
+        self.thread.tt.probe(hash, self.ply)
     }
 
     fn store_transposition_table(
@@ -241,7 +245,6 @@ impl<'a> ABSearch<'a> {
         flag: TableEntryFlag,
     ) {
         let hash = self.board.state.hash;
-        let mut binding = self.thread.tt.lock().unwrap();
-        binding.store(hash, mv, score, depth, flag, self.ply);
+        self.thread.tt.store(hash, mv, score, depth, flag, self.ply, self.thread.tt_age);
     }
 }

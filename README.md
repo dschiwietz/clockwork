@@ -81,10 +81,26 @@ cargo run --release --bin magicgen
 ```
 
 ## Playing strength
-The engine is not rated by [CCRL](https://www.computerchess.org.uk/ccrl/). The best estimation from playing against [Stockfish](https://github.com/official-stockfish/Stockfish) with different elo settings is around **2500** elo against humans. 
+The engine is not rated by [CCRL](https://www.computerchess.org.uk/ccrl/). The estimates below come from playing against [Stockfish](https://github.com/official-stockfish/Stockfish) 17.1 at limited strength (`UCI_Elo`). Stockfish calibrates `UCI_Elo` against CCRL Blitz engine ratings, so the numbers are a rough position on that scale. The difference between versions is more reliable than the absolute value.
 
-From testing against [Rustic](https://rustic-chess.org/front_matter/about_rustic.html) and [Lux](https://github.com/Sidhant-Roymoulik/Lux), the CCRL elo can be estimated between **2050** and **2150**.
+| Version | Released | Estimated Elo | 95% interval | Change |
+|---|---|---|---|---|
+| v1.0.0 | 2025-12-01 | 2408 | ± 44 | |
+| v1.1.0 | 2026-12 | 2550 | ± 42 | +142 |
 
+<details>
+<summary>Test conditions and per-level results</summary>
+
+Time control 10+0.1, 1 thread, 16 MB hash, 100 games per Stockfish level with paired openings (colours swapped). The rating is a maximum-likelihood fit over all levels. Games that Stockfish lost on time are not counted.
+
+Score against each Stockfish level:
+
+| Version | SF 2000 | SF 2250 | SF 2500 | SF 2750 | SF 3000 |
+|---|---|---|---|---|---|
+| v1.0.0 | 85.2% | 69.2% | 45.7% | 11.1% | 4.1% |
+| v1.1.0 | 87.5% | 68.9% | 74.5% | 28.0% | 10.1% |
+
+</details>
 
 ## Features
 

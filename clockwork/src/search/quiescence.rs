@@ -75,10 +75,13 @@ impl<'a> QSearch<'a> {
         params.alpha
     }
 
-    fn evaluate(&self) -> Score {
-        return evaluate_for(self.board, self.board.state.color);
+    #[inline(always)]
+    fn evaluate(&mut self) -> Score {
+        let color = self.board.state.color;
+        return evaluate_for(self.board, color);
     }
 
+    #[inline(always)]
     fn stop_search(&self) -> Option<Score> {
         if self.thread.is_over() {
             self.thread.set_terminator(true);

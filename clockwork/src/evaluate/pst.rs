@@ -6,7 +6,8 @@ use chess_core::types::{
     piece::{Piece, PieceType},
 };
 
-pub fn evaluate_location(board: &Board, phase: i32) -> i32 {
+#[inline(always)]
+pub fn evaluate_location(board: &Board, phase: i32) -> i16 {
     let mut score_mg = 0i32;
     let mut score_eg = 0i32;
     for num in 0..6 {
@@ -20,5 +21,5 @@ pub fn evaluate_location(board: &Board, phase: i32) -> i32 {
         }
     }
 
-    (score_eg * (PHASE_SCALE - phase) + (score_mg * phase)) / PHASE_SCALE
+    ((score_eg * (PHASE_SCALE - phase) + (score_mg * phase)) / PHASE_SCALE) as i16
 }

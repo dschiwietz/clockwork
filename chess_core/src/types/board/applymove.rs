@@ -100,18 +100,14 @@ impl Board {
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::WhiteRook as usize][7];
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::WhiteRook as usize][5];
             self.state.castling.remove_white_king();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[2];
             self.state.castling.remove_white_queen();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[3];
         } else {
             self.clear_piece(Piece::BlackRook, 63);
             self.set_piece(Piece::BlackRook, 61);
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::BlackRook as usize][63];
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::BlackRook as usize][61];
             self.state.castling.remove_black_king();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[0];
             self.state.castling.remove_black_queen();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[1];
         }
     }
 
@@ -133,18 +129,14 @@ impl Board {
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::WhiteRook as usize][0];
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::WhiteRook as usize][3];
             self.state.castling.remove_white_king();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[2];
             self.state.castling.remove_white_queen();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[3];
         } else {
             self.clear_piece(Piece::BlackRook, 56);
             self.set_piece(Piece::BlackRook, 59);
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::BlackRook as usize][56];
             self.state.hash ^= ZOBRIST_KEYS.piece_keys[Piece::BlackRook as usize][59];
             self.state.castling.remove_black_king();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[0];
             self.state.castling.remove_black_queen();
-            self.state.hash ^= ZOBRIST_KEYS.castling_keys[1];
         }
     }
 
@@ -207,6 +199,9 @@ impl Board {
         self.clear_piece(p_to, to);
         self.set_piece(promotion_piece, to);
         self.update_castle_rights(from, to, piece);
+        if let Some(ep) = self.state.en_passant {
+            self.state.hash ^= ZOBRIST_KEYS.en_passant_keys[(ep as usize) % 8];
+        }
         self.state.en_passant = None;
         self.state.halfmove_clock = 0;
         self.state.hash ^= ZOBRIST_KEYS.piece_keys[piece as usize][from as usize];
@@ -334,7 +329,14 @@ impl Board {
             _ => (self.state.captured = None),
         }
         // Apply the move.
+        let old_rights = self.state.castling.0;
         self.move_pieces(mv);
+        let changed = old_rights ^ self.state.castling.0;
+        for i in 0..4 {
+            if changed & (1 << i) != 0 {
+                self.state.hash ^= ZOBRIST_KEYS.castling_keys[i];
+            }
+        }
         // Update the clocks and color.
         self.state.halfmove_clock += 1;
         if self.state.color == Color::Black {
@@ -350,6 +352,7 @@ impl Board {
             self.undo_move(mv);
             return Err(IllegalMoveError);
         }
+        debug_assert_eq!(self.state.hash, self.compute_hash(), "hash mismatch after {:?}", mv);
         Ok(())
     }
 

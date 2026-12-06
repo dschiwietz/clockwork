@@ -4,12 +4,14 @@ use crate::types::bitboard::Bitboard;
 use crate::types::color::Color;
 use crate::types::square::Square;
 
+#[inline(always)]
 fn get_magic_index(magic: &MagicEntry, blockers: Bitboard) -> usize {
     let index = blockers & magic.mask;
     let _index = (index * magic.magic).0 >> magic.shift;
     _index as usize + magic.offset
 }
 
+#[inline(always)]
 pub fn lookup_bishop(sq: Square, blockers: Bitboard) -> Bitboard {
     unsafe {
         let magic = BISHOP_MAGICS.get_unchecked(sq as usize);
@@ -18,6 +20,7 @@ pub fn lookup_bishop(sq: Square, blockers: Bitboard) -> Bitboard {
     }
 }
 
+#[inline(always)]
 pub fn lookup_rook(sq: Square, blockers: Bitboard) -> Bitboard {
     unsafe {
         let magic = ROOK_MAGICS.get_unchecked(sq as usize);
@@ -26,6 +29,7 @@ pub fn lookup_rook(sq: Square, blockers: Bitboard) -> Bitboard {
     }
 }
 
+#[inline(always)]
 pub fn lookup_queen(sq: Square, blockers: Bitboard) -> Bitboard {
     lookup_bishop(sq, blockers) | lookup_rook(sq, blockers)
 }
