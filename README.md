@@ -85,7 +85,7 @@ The engine is not rated by [CCRL](https://www.computerchess.org.uk/ccrl/). The e
 
 | Version | Released | Estimated Elo | 95% interval | Change |
 |---|---|---|---|---|
-| v1.0.0 | 2025-12-01 | 2408 | ± 44 | |
+| v1.0.0 | 2025-12 | 2408 | ± 44 | |
 | v1.1.0 | 2026-12 | 2550 | ± 42 | +142 |
 
 <details>
