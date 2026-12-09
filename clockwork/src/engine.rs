@@ -153,7 +153,7 @@ impl Engine {
 }
 
 fn uci_handshake() {
-    println!("id name Clockwork");
+    println!("id name Clockwork {}", env!("CARGO_PKG_VERSION"));
     println!("id author Dominik Schiwietz");
     println!("option name Threads type spin default 1 min 1 max {}", max_threads);
     println!("option name Hash type spin default 16 min 1 max 1024");

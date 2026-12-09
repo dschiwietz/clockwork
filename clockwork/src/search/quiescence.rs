@@ -29,7 +29,7 @@ impl<'a> QSearch<'a> {
     }
 
     pub fn search(&mut self, mut params: SearchParams, ply: usize) -> Score {
-        if let Some(score) = self.stop_search() {
+        if let Some(score) = self.check_time_limit() {
             return score;
         }
 
@@ -39,19 +39,23 @@ impl<'a> QSearch<'a> {
 
         self.thread.nodes += 1;
 
-        let evaluation = self.evaluate();
+        let in_check = self.board.in_check();
 
-        if evaluation >= params.beta {
-            return params.beta;
+        if !in_check {
+            let evaluation = self.evaluate();
+            if evaluation >= params.beta {
+                return params.beta;
+            }
+            if evaluation > params.alpha {
+                params.alpha = evaluation;
+            }
         }
+        let mut legal_moves = 0;
 
-        if evaluation > params.alpha {
-            params.alpha = evaluation;
-        }
-
-        let mut order = MoveOrder::qsearch(self.board, ply, &self.thread);
+        let mut order = MoveOrder::qsearch(self.board, ply, &self.thread, in_check);
         while let Some(mv) = order.next() {
             if self.board.apply_move(&mv).is_ok() {
+                legal_moves += 1; // -> Check extension
                 let score = -self.search(
                     SearchParams {
                         alpha: -params.beta,
@@ -72,6 +76,9 @@ impl<'a> QSearch<'a> {
             }
         }
 
+        if in_check && legal_moves == 0 { //-> Check extension
+            return -Score::CHECKMATE + ply as i16;
+        }
         params.alpha
     }
 
@@ -81,10 +88,11 @@ impl<'a> QSearch<'a> {
         return evaluate_for(self.board, color);
     }
 
-    #[inline(always)]
-    fn stop_search(&self) -> Option<Score> {
-        if self.thread.is_over() {
-            self.thread.set_terminator(true);
+    fn check_time_limit(&self) -> Option<Score> {
+        if self.thread.nodes % 1024 == 0{
+            if self.thread.is_over() {
+                self.thread.set_terminator(true);
+            }
         }
 
         self.thread.get_terminator().then_some(Score::INVALID)

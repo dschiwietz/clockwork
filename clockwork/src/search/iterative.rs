@@ -16,7 +16,10 @@ pub fn iterative_absearch(mut board: Board, mut thread: SearchThread) {
     let mut bestmove = None;
 
     for depth in 1..(max_depth + 1) as u8 {
-        //thread.tt.lock().unwrap().clear();
+        if thread.is_over() || thread.no_new_iteration() {
+            break;
+        }
+        
         let score =
             ABSearch::new(&mut board, &mut thread).search(SearchParams::new(alpha, beta, depth));
 

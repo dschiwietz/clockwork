@@ -102,6 +102,23 @@ Score against each Stockfish level:
 
 </details>
 
+### Multithreading
+
+Clockwork uses Lazy SMP with a shared transposition table. The table shows the Elo gain of v1.1.0 with more threads, measured against itself with 1 thread.
+
+| Threads | Elo vs. 1 thread | 95% interval | Games |
+|---|---|---|---|
+| 1 | 0 | | |
+| 2 | +84 | −24 / +25 | 400 |
+| 4 | +111 | −40 / +43 | 162 |
+
+<details>
+<summary>Test conditions</summary>
+
+Time control 10+0.1, 64 MB hash for both engines, paired openings (colours swapped). Each thread had its own performance core. The 4-thread result only uses games played while the machine was otherwise idle, so it has fewer games and a wider interval.
+
+</details>
+
 ## Features
 
 - **Architecture and move generation**:

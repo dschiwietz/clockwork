@@ -108,18 +108,13 @@ impl Board {
         }
     }
 
-    pub fn is_in_check(&self) -> bool {
-        let king = self.our(PieceType::King).lsb();
-        self.is_square_attacked(king, self.state.color.invert())
-    }
-
     pub fn check_draw_wo_stalemate(&self) -> bool {
         if self.state.halfmove_clock >= 100 {
             return true;
         }
 
         let hash = self.state.hash;
-        let repetition = self.history.iter().rev().take(self.state.halfmove_clock as usize).filter(|h| h.hash == hash).count();
+        let repetition = self.history.iter().rev().take(self.state.halfmove_clock as usize).skip(1).step_by(2).filter(|h| h.hash == hash).count();
 
         if repetition >= 1 {
             return true;

@@ -16,9 +16,6 @@ impl Board {
     fn move_normal(&mut self, mv: &Move) {
         let from = mv.from();
         let to = mv.to();
-        if self.get_piece_on_square(&Square::new(from)).is_none() {
-            println!("{}", self)
-        }
         let piece = self.get_piece_on_square(&Square::new(from)).unwrap();
         self.clear_piece(piece, from);
         self.set_piece(piece, to);
@@ -288,6 +285,8 @@ impl Board {
     }
 
     pub fn apply_null_move(&mut self) -> Option<Square> {
+        self.state.checker = Bitboard(0);
+        self.state.num_checker = Some(0);
         let en_passant = self.state.en_passant;
         if self.state.en_passant.is_some() {
             self.state.hash ^=
@@ -300,6 +299,7 @@ impl Board {
     }
 
     pub fn undo_null_move(&mut self, en_passant: Option<Square>) {
+        self.state.num_checker = None;
         self.state.color = self.state.color.invert();
         self.state.hash ^= ZOBRIST_KEYS.black_to_move_key;
         if en_passant.is_some() {

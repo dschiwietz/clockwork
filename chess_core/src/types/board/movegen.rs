@@ -44,6 +44,11 @@ impl Board {
             self.state.num_checker = Some(num_checker);
         }
     }
+    
+    pub fn in_check(&mut self) -> bool {
+        self.prepare_move_generation();
+        self.state.num_checker.unwrap() > 0
+    }
 
     fn generate_moves<const TYPE: u8>(&mut self, list: &mut MoveList) {
         let occupancies = self.occupied();
@@ -335,7 +340,7 @@ impl Board {
 
         let moves = lookup_rook(sq, blockers);
         let checking_bb = (self.pieces[PieceType::Rook as usize]
-            | self.pieces[PieceType::Rook as usize])
+            | self.pieces[PieceType::Queen as usize])
             & self.them()
             & moves;
         if checking_bb != 0 {

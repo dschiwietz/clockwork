@@ -6,6 +6,8 @@ use crate::search::{
     thread::SearchThread,
     transposition::{TTEntry, TableEntryFlag},
 };
+use crate::evaluate::evaluate::{evaluate_for, evaluate_relative};
+use crate::search::timecontrol::MAX_SEARCH_DEPTH;
 use chess_core::types::{
     board::board::Board,
     moves::{Move, MoveType},
@@ -32,6 +34,10 @@ impl<'a> ABSearch<'a> {
 
     pub fn search(&mut self, mut params: SearchParams) -> Score {
 
+        if self.ply >= MAX_SEARCH_DEPTH {
+            return evaluate_for(self.board, self.board.state.color);
+        }
+
         if let Some(score) = self.check_time_limit() {
             return score;
         }
@@ -41,7 +47,7 @@ impl<'a> ABSearch<'a> {
             return score;
         }
 
-        let in_check = self.board.is_in_check();
+        let in_check = self.board.in_check();
 
         if in_check{
             params.depth += 1
@@ -96,6 +102,7 @@ impl<'a> ABSearch<'a> {
 
                 if mv.is_quiet() {
                     self.thread.heuristics.killers.store(mv, self.ply);
+                    self.thread.heuristics.history.store(mv, params.depth as usize);
                 }
 
                 return params.beta;
@@ -117,6 +124,12 @@ impl<'a> ABSearch<'a> {
 
         self.store_transposition_table(best_move, best_score, params.depth, kind);
         params.alpha
+    }
+
+    #[inline(always)]
+    fn evaluate(&mut self) -> Score {
+        let color = self.board.state.color;
+        return evaluate_for(self.board, color);
     }
 
     pub fn is_game_over(&self, searched_moves: u32, in_check: bool) -> Option<Score> {
@@ -218,8 +231,10 @@ impl<'a> ABSearch<'a> {
     }
 
     fn check_time_limit(&self) -> Option<Score> {
-        if self.thread.is_over() {
-            self.thread.set_terminator(true);
+        if self.thread.nodes % 1024 == 0{
+            if self.thread.is_over() {
+                self.thread.set_terminator(true);
+            }
         }
 
         self.thread.get_terminator().then_some(Score::INVALID)

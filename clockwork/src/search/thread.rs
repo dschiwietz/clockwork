@@ -19,7 +19,7 @@ pub struct SearchThread {
     pub tt: Arc<TranspositionTable>,
     pub tt_age: u8,
     pub start_time: Instant,
-    pub nodes: u32,
+    pub nodes: u64,
     pub current_depth: usize,
     pub seldepth: usize,
     pub heuristics: Heuristics,
@@ -60,6 +60,11 @@ impl SearchThread {
         self.tc
             .is_over(self.current_depth, self.start_time.elapsed())
             || self.terminator.load(Ordering::Relaxed)
+    }
+
+    pub fn no_new_iteration(&self) -> bool {
+        self.tc
+            .no_new_iteration(self.current_depth, self.start_time.elapsed())
     }
 
     pub fn get_pv(&self, board: &mut Board, depth: usize, variation: &mut Variation) {

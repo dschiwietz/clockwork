@@ -32,10 +32,11 @@ impl MoveOrder {
         Self::build(tt_move, AB_METHODS, board, ply, thread, &moves)
     }
 
-    pub fn qsearch(board: &mut Board, ply: usize, thread: &SearchThread) -> Self {
-        let mut moves = board.generate_noisy_moves();
-        if board.state.num_checker.unwrap() > 0 {
-            moves = board.generate_all_moves();
+    pub fn qsearch(board: &mut Board, ply: usize, thread: &SearchThread, in_check: bool) -> Self {
+        let moves = if in_check {
+            board.generate_all_moves()
+        } else {
+            board.generate_noisy_moves()
         };
         Self::build(None, Q_METHODS, board, ply, thread, &moves)
     }
@@ -124,9 +125,9 @@ const TT_MOVE: u16 = 5000;
 /// Most Valuable Victim – Least Valuable Attacker heuristic table indexed by `[attacker][victim]`.
 const MVV_LVA: [[u16; PieceType::COUNT]; PieceType::COUNT] = [
     [4015, 4025, 4035, 4045, 4055, 4065],
-    [1014, 4024, 4034, 4044, 4054, 4064],
-    [1013, 1023, 4033, 4043, 4053, 4063],
-    [1012, 1022, 1032, 4042, 4052, 4062],
-    [1011, 1021, 1031, 1041, 4051, 4061],
-    [1010, 1020, 1030, 1040, 1050, 4060],
+    [2014, 4024, 4034, 4044, 4054, 4064],
+    [2013, 2023, 4033, 4043, 4053, 4063],
+    [2012, 2022, 2032, 4042, 4052, 4062],
+    [2011, 2021, 2031, 2041, 4051, 4061],
+    [2010, 2020, 2030, 2040, 2050, 4060],
 ];
