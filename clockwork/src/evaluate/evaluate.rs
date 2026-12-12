@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use crate::evaluate::nnue::{Accumulator, NNUE};
 use crate::search::score::Score;
 use chess_core::types::board::board::Board;
 use chess_core::types::color::Color;
@@ -40,10 +43,24 @@ pub fn evaluate_relative(board: &mut Board) -> Score {
 }
 
 #[inline(always)]
-pub fn evaluate_for(board: &mut Board, color: Color) -> Score {
-    match color {
+pub fn evaluate_for(board: &mut Board) -> Score {
+    match board.state.color {
         Color::White => evaluate_relative(board),
         Color::Black => -evaluate_relative(board),
         _ => panic!(),
     }
 }
+
+#[inline(always)]
+pub fn evaluate_nnue(board: &mut Board, nnue: &Arc<NNUE>, acc: &Accumulator) -> Score {
+    match board.state.color {
+        Color::White => {
+            Score(nnue.evaluate(&acc.white, &acc.black).clamp(-20000, 20000) as i16)
+        },
+        Color::Black => {
+            Score(nnue.evaluate(&acc.black, &acc.white).clamp(-20000, 20000) as i16)
+        },
+        _ => panic!(),
+    }
+}
+

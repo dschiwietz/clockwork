@@ -1,5 +1,6 @@
 use crate::api::uci::uci::UciCommand;
-use crate::evaluate::evaluate::{evaluate_for, evaluate_relative};
+use crate::evaluate::evaluate::{evaluate_for, evaluate_nnue, evaluate_relative};
+use crate::evaluate::nnue::{AccumulatorStack, NNUE};
 use crate::search::absearch::ABSearch;
 use crate::search::config::{EngineConfig, max_threads};
 use crate::search::iterative::iterative_absearch;
@@ -19,13 +20,15 @@ use std::io::{self, Write};
 
 
 
+
 pub struct Engine {
     pub board: Board,
     pub terminator: Arc<AtomicBool>,
     pub config: EngineConfig,
     pub cache: Arc<TranspositionTable>,
     pub search_thread_handles: Vec<Option<JoinHandle<()>>>,
-    pub tt_age: u8
+    pub tt_age: u8,
+    pub evaluator: Arc<NNUE>
 }
 
 impl Engine {
@@ -42,6 +45,7 @@ impl Engine {
             cache: Arc::new(TranspositionTable::new(config.tt_size_mb)),
             search_thread_handles: search_thread_handles,
             tt_age: 0u8,
+            evaluator: Arc::new(NNUE::from_bytes(include_bytes!("../../networks/nnue_128.bin")).expect("Invalid network"))
         }
     }
 
@@ -70,15 +74,18 @@ impl Engine {
         self.tt_age = self.tt_age.wrapping_add(1);
 
         let tc = time_control.clone();
-
-        let mut thread = SearchThread::new(tc, self.cache.clone(), self.terminator.clone(), true, self.tt_age);
+        let mut acc_stack = AccumulatorStack::new();
+        acc_stack.push(self.evaluator.accumulator_from_board(&self.board));
+        let mut thread = SearchThread::new(tc, self.cache.clone(), self.terminator.clone(), true, self.tt_age, acc_stack, self.evaluator.clone());
         let mut board = self.board.clone();
         let handle = thread::spawn(move || {iterative_absearch(board, thread);});
         self.search_thread_handles[0] = Some(handle);
 
         for n in 1..(self.config.threads) {
             let tc = time_control.clone();
-            let mut thread = SearchThread::new(tc, self.cache.clone(), self.terminator.clone(), false, self.tt_age);
+            let mut acc_stack = AccumulatorStack::new();
+            acc_stack.push(self.evaluator.accumulator_from_board(&self.board));
+            let mut thread = SearchThread::new(tc, self.cache.clone(), self.terminator.clone(), false, self.tt_age, acc_stack, self.evaluator.clone());
             let mut board = self.board.clone();
             let handle = thread::spawn(move || {iterative_absearch(board, thread);});
             self.search_thread_handles[n] = Some(handle);
@@ -94,8 +101,8 @@ impl Engine {
     }
 
     pub fn eval(&mut self) {
-        let color = self.board.state.color;
-        println!("{}", evaluate_for(&mut self.board, color).0)
+        let acc = self.evaluator.accumulator_from_board(&self.board);
+        println!("{}", evaluate_nnue(&mut self.board, &self.evaluator, &acc).0)
     }
 
     pub fn execute(&mut self, command: UciCommand) {

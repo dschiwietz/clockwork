@@ -1,4 +1,4 @@
-use crate::evaluate::evaluate::{evaluate_for, evaluate_relative};
+use crate::evaluate::evaluate::{evaluate_for, evaluate_nnue, evaluate_relative};
 use crate::search::{
     config::SearchParams,
     order::MoveOrder,
@@ -42,7 +42,7 @@ impl<'a> QSearch<'a> {
         let in_check = self.board.in_check();
 
         if !in_check {
-            let evaluation = self.evaluate();
+            let evaluation = self.evaluate_nnue();
             if evaluation >= params.beta {
                 return params.beta;
             }
@@ -54,7 +54,10 @@ impl<'a> QSearch<'a> {
 
         let mut order = MoveOrder::qsearch(self.board, ply, &self.thread, in_check);
         while let Some(mv) = order.next() {
+            let mut next = *self.thread.acc_stack.current();
+            self.thread.evaluator.accumulator_move(&mut next, self.board, mv);
             if self.board.apply_move(&mv).is_ok() {
+                self.thread.acc_stack.push(next);
                 legal_moves += 1; // -> Check extension
                 let score = -self.search(
                     SearchParams {
@@ -65,6 +68,7 @@ impl<'a> QSearch<'a> {
                     ply + 1,
                 );
                 self.board.undo_move(&mv);
+                self.thread.acc_stack.pop();
 
                 if score >= params.beta {
                     return params.beta;
@@ -84,8 +88,13 @@ impl<'a> QSearch<'a> {
 
     #[inline(always)]
     fn evaluate(&mut self) -> Score {
-        let color = self.board.state.color;
-        return evaluate_for(self.board, color);
+        return evaluate_for(self.board);
+    }
+
+    #[inline(always)]
+    fn evaluate_nnue(&mut self) -> Score {
+        let acc = self.thread.acc_stack.current();
+        return evaluate_nnue(self.board, &self.thread.evaluator, acc)
     }
 
     fn check_time_limit(&self) -> Option<Score> {

@@ -1,11 +1,11 @@
-use crate::search::{
+use crate::{evaluate::evaluate::evaluate_nnue, search::{
     config::SearchParams,
     order::MoveOrder,
     quiescence::QSearch,
     score::Score,
     thread::SearchThread,
     transposition::{TTEntry, TableEntryFlag},
-};
+}};
 use crate::evaluate::evaluate::{evaluate_for, evaluate_relative};
 use crate::search::timecontrol::MAX_SEARCH_DEPTH;
 use chess_core::types::{
@@ -35,7 +35,7 @@ impl<'a> ABSearch<'a> {
     pub fn search(&mut self, mut params: SearchParams) -> Score {
 
         if self.ply >= MAX_SEARCH_DEPTH {
-            return evaluate_for(self.board, self.board.state.color);
+            return self.evaluate_nnue()
         }
 
         if let Some(score) = self.check_time_limit() {
@@ -84,13 +84,17 @@ impl<'a> ABSearch<'a> {
         let mut order = MoveOrder::absearch(self.board, self.ply, self.thread, tt_move);
 
         while let Some(mv) = order.next() {
+            let mut next = *self.thread.acc_stack.current();
+            self.thread.evaluator.accumulator_move(&mut next, self.board, mv);
             if self.board.apply_move(&mv).is_err() {
                 continue;
             }
+            self.thread.acc_stack.push(next);
             self.ply += 1;
             let score = self.negamax(searched_nodes, &params, mv, in_check);
             self.ply -= 1;
             self.board.undo_move(&mv);
+            self.thread.acc_stack.pop();
             searched_nodes += 1;
             if score > best_score {
                 best_score = score;
@@ -128,8 +132,13 @@ impl<'a> ABSearch<'a> {
 
     #[inline(always)]
     fn evaluate(&mut self) -> Score {
-        let color = self.board.state.color;
-        return evaluate_for(self.board, color);
+        return evaluate_for(self.board)
+    }
+
+    #[inline(always)]
+    fn evaluate_nnue(&mut self) -> Score {
+        let acc = self.thread.acc_stack.current();
+        return evaluate_nnue(self.board, &self.thread.evaluator, acc)
     }
 
     pub fn is_game_over(&self, searched_moves: u32, in_check: bool) -> Option<Score> {

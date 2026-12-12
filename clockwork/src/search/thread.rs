@@ -9,9 +9,9 @@ use std::{
 
 use chess_core::types::{board::board::Board, moves::Move};
 
-use crate::search::{
+use crate::{evaluate::nnue::{AccumulatorStack, NNUE}, search::{
     heuristics::Heuristics, score::Score, timecontrol::TimeControl, transposition::{TTEntry, TranspositionTable}, variation::Variation
-};
+}};
 
 pub struct SearchThread {
     pub tc: TimeControl,
@@ -23,7 +23,9 @@ pub struct SearchThread {
     pub current_depth: usize,
     pub seldepth: usize,
     pub heuristics: Heuristics,
-    pub main: bool
+    pub main: bool,
+    pub acc_stack: AccumulatorStack,
+    pub evaluator: Arc<NNUE>
 }
 
 impl SearchThread {
@@ -32,7 +34,9 @@ impl SearchThread {
         tt: Arc<TranspositionTable>,
         terminator: Arc<AtomicBool>,
         main: bool,
-        tt_age: u8
+        tt_age: u8,
+        acc_stack: AccumulatorStack,
+        evaluator: Arc<NNUE>
     ) -> Self {
         return Self {
             tc,
@@ -44,7 +48,9 @@ impl SearchThread {
             current_depth: 0,
             seldepth: 0,
             heuristics: Heuristics::new(),
-            main
+            main,
+            acc_stack,
+            evaluator
         };
     }
 
